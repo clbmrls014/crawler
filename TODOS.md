@@ -1,0 +1,5 @@
+- Add algorithm to generate an area
+- Add moving enemies
+- Add attacking enemies
+- Create player class
+- Create enemy class
