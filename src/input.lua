@@ -8,8 +8,9 @@ function Input.directionFor(key)
     return 0, 0
 end
 
-function Input.isWait(key)    return key == "space" end
-function Input.isRestart(key) return key == "r"     end
+function Input.isWait(key)    return key == "space"  end
+function Input.isRestart(key) return key == "r"      end
+function Input.isCancel(key)  return key == "escape" end
 
 -- Maps key names to ability slot numbers.
 -- To bind a new ability: add its slot in Player.init, then add an entry here.

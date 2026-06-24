@@ -1,7 +1,8 @@
 local C = require("src.constants")
 
 return {
-    name = "shove",
+    name           = "shove",
+    needsDirection = true,
 
     canUse = function(entity)
         return entity.lastDx ~= 0 or entity.lastDy ~= 0

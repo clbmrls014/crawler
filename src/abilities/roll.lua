@@ -1,8 +1,9 @@
 local TRAIL_DURATION = 0.55
 
 return {
-    name          = "roll",
-    trailDuration = TRAIL_DURATION,
+    name           = "roll",
+    needsDirection = true,
+    trailDuration  = TRAIL_DURATION,
 
     canUse = function(entity)
         return entity.lastDx ~= 0 or entity.lastDy ~= 0

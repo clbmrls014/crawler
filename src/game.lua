@@ -8,11 +8,12 @@ local C      = require("src.constants")
 
 local Game = {}
 
-Game.floor      = 1
-Game.enemies    = {}
-Game.items      = {}
-Game.dmgNumbers = {}
-Game.log        = {}
+Game.floor              = 1
+Game.enemies            = {}
+Game.items              = {}
+Game.dmgNumbers         = {}
+Game.log                = {}
+Game.pendingAbilitySlot = nil
 
 local LOG_MAX = 8
 
@@ -101,6 +102,52 @@ local function descend()
     addLog("You descend to floor " .. Game.floor, {0.5, 0.7, 0.9})
 end
 
+-- Fires ability in slot and processes its result.
+-- Returns true  → ability descended (caller must return immediately).
+-- Returns false → ability fired normally (caller should tickEnemies).
+-- Returns nil   → ability blocked by cooldown or canUse (no turn consumed).
+local function applyAbility(slot)
+    local result = Player.useAbility(slot, Map, Game.enemies)
+    if not result then
+        addLog("Can't use " .. Player.abilities[slot].def.name, {0.5, 0.5, 0.5})
+        return nil
+    end
+    if result.descended then
+        descend()
+        return true
+    end
+    if result.wallDamage then
+        local wd = result.wallDamage
+        Game.dmgNumbers[#Game.dmgNumbers+1] = {
+            tx=wd.tx, ty=wd.ty, value=wd.value,
+            t=C.DMG_DURATION, duration=C.DMG_DURATION
+        }
+    end
+    if result.knifeDamage then
+        local kd = result.knifeDamage
+        Game.dmgNumbers[#Game.dmgNumbers+1] = {
+            tx=kd.tx, ty=kd.ty, value=kd.value,
+            t=C.DMG_DURATION, duration=C.DMG_DURATION
+        }
+        local killed = false
+        local alive  = {}
+        for _, e in ipairs(Game.enemies) do
+            if e.stats.hp > 0 then
+                alive[#alive+1] = e
+            elseif not killed and e.x == kd.tx and e.y == kd.ty then
+                killed = true
+            end
+        end
+        Game.enemies = alive
+        if killed then
+            addLog("Your knife killed the " .. kd.name, {0.9, 0.85, 0.4})
+        else
+            addLog("Your knife hit the " .. kd.name .. " for " .. kd.value, {0.8, 0.8, 0.8})
+        end
+    end
+    return false
+end
+
 function Game.load()
     Map.generate()
     Player.init(Map.startPos())
@@ -110,6 +157,7 @@ end
 
 function Game.keypressed(key)
     if Input.isRestart(key) then
+        Game.pendingAbilitySlot = nil
         Game.floor = 1
         Game.log   = {}
         Map.generate()
@@ -120,6 +168,26 @@ function Game.keypressed(key)
     end
 
     if Player.stats.hp <= 0 then return end
+
+    -- Direction selection phase: player chose an ability that needs a facing direction.
+    if Game.pendingAbilitySlot then
+        if Input.isCancel(key) or Input.isWait(key) then
+            Game.pendingAbilitySlot = nil
+            return
+        end
+        local dx, dy = Input.directionFor(key)
+        if dx ~= 0 or dy ~= 0 then
+            Player.lastDx = dx
+            Player.lastDy = dy
+            local slot = Game.pendingAbilitySlot
+            Game.pendingAbilitySlot = nil
+            local r = applyAbility(slot)
+            if r == nil then return end
+            if r then return end
+            tickEnemies()
+        end
+        return
+    end
 
     if Input.isWait(key) then
         Player.wait()
@@ -164,42 +232,15 @@ function Game.keypressed(key)
 
     local slot = Input.abilityKeys[key]
     if slot then
-        local result = Player.useAbility(slot, Map, Game.enemies)
-        if result then
-            if result.descended then
-                descend()
-                return
-            end
-            if result.wallDamage then
-                local wd = result.wallDamage
-                Game.dmgNumbers[#Game.dmgNumbers+1] = {
-                    tx=wd.tx, ty=wd.ty, value=wd.value,
-                    t=C.DMG_DURATION, duration=C.DMG_DURATION
-                }
-            end
-            if result.knifeDamage then
-                local kd = result.knifeDamage
-                Game.dmgNumbers[#Game.dmgNumbers+1] = {
-                    tx=kd.tx, ty=kd.ty, value=kd.value,
-                    t=C.DMG_DURATION, duration=C.DMG_DURATION
-                }
-                local killed = false
-                local alive  = {}
-                for _, e in ipairs(Game.enemies) do
-                    if e.stats.hp > 0 then
-                        alive[#alive+1] = e
-                    elseif not killed and e.x == kd.tx and e.y == kd.ty then
-                        killed = true
-                    end
-                end
-                Game.enemies = alive
-                if killed then
-                    addLog("Your knife killed the " .. kd.name, {0.9, 0.85, 0.4})
-                else
-                    addLog("Your knife hit the " .. kd.name .. " for " .. kd.value, {0.8, 0.8, 0.8})
-                end
-            end
+        local ab = Player.abilities[slot]
+        if not ab then return end
+        if ab.def.needsDirection and ab.cooldown == 0 then
+            Game.pendingAbilitySlot = slot
+            return
         end
+        local r = applyAbility(slot)
+        if r == nil then return end
+        if r then return end
         tickEnemies()
     end
 end

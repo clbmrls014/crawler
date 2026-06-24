@@ -1,8 +1,9 @@
 local TRAIL_DURATION = 0.25
 
 return {
-    name          = "throw knife",
-    trailDuration = TRAIL_DURATION,
+    name           = "throw knife",
+    needsDirection = true,
+    trailDuration  = TRAIL_DURATION,
 
     canUse = function(entity)
         if entity.lastDx == 0 and entity.lastDy == 0 then return false end

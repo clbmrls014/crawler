@@ -139,6 +139,28 @@ local function drawItems(map, items)
     end
 end
 
+local DIRS = { {0,-1}, {0,1}, {-1,0}, {1,0} }
+
+local function drawDirectionPrompt(player, abilities, pendingSlot)
+    if not pendingSlot then return end
+    for _, d in ipairs(DIRS) do
+        local tx = (player.x + d[1] - 1) * TILE
+        local ty = (player.y + d[2] - 1) * TILE
+        love.graphics.setColor(0.3, 0.7, 1.0, 0.18)
+        love.graphics.rectangle("fill", tx, ty, TILE, TILE)
+        -- small triangle pointing outward from player centre into adjacent tile
+        local cx  = tx + TILE * 0.5
+        local cy  = ty + TILE * 0.5
+        local s   = 5
+        local fdx, fdy = d[1], d[2]
+        love.graphics.setColor(0.3, 0.7, 1.0, 0.75)
+        love.graphics.polygon("fill",
+            cx + fdx * s,                      cy + fdy * s,
+            cx - fdx * s + (-fdy * s * 0.6),   cy - fdy * s + ( fdx * s * 0.6),
+            cx - fdx * s - (-fdy * s * 0.6),   cy - fdy * s - ( fdx * s * 0.6))
+    end
+end
+
 local function drawDamageNumbers(dmgNumbers)
     for _, dn in ipairs(dmgNumbers) do
         local progress = 1 - dn.t / dn.duration
@@ -149,7 +171,7 @@ local function drawDamageNumbers(dmgNumbers)
     end
 end
 
-local function drawSidebar(player, floor, log)
+local function drawSidebar(player, floor, log, pendingSlot)
     local font  = love.graphics.getFont()
     local lineH = font:getHeight() + 3
     local padX  = 10
@@ -213,9 +235,14 @@ local function drawSidebar(player, floor, log)
     separator()
 
     -- abilities
-    for _, ab in ipairs(player.abilities) do
-        love.graphics.setColor(ab:isReady() and {0.3, 0.9, 0.9} or {0.35, 0.35, 0.35})
-        love.graphics.print(ab:statusText(), sx, sy)
+    for i, ab in ipairs(player.abilities) do
+        if i == pendingSlot then
+            love.graphics.setColor(0.3, 0.7, 1.0)
+            love.graphics.print(string.upper(ab.def.name) .. " dir?", sx, sy)
+        else
+            love.graphics.setColor(ab:isReady() and {0.3, 0.9, 0.9} or {0.35, 0.35, 0.35})
+            love.graphics.print(ab:statusText(), sx, sy)
+        end
         sy = sy + lineH
     end
 
@@ -246,7 +273,7 @@ local function drawDeadOverlay(player)
     end
 end
 
-function UI.draw(map, player, floor, enemies, dmgNumbers, items, log)
+function UI.draw(map, player, floor, enemies, dmgNumbers, items, log, pendingSlot)
     love.graphics.clear(0.08, 0.08, 0.08)
     drawTiles(map)
     drawExit(map)
@@ -254,8 +281,9 @@ function UI.draw(map, player, floor, enemies, dmgNumbers, items, log)
     drawTrails(player)
     drawEnemies(map, enemies)
     drawPlayer(player)
+    drawDirectionPrompt(player, player.abilities, pendingSlot)
     drawDamageNumbers(dmgNumbers)
-    drawSidebar(player, floor, log)
+    drawSidebar(player, floor, log, pendingSlot)
     drawDeadOverlay(player)
 end
 
